@@ -1,0 +1,77 @@
+.PHONY: help docker-up docker-down docker-logs docker-build docker-clean docker-test db-shell
+
+help:
+	@echo "Playlist API - Docker Commands"
+	@echo ""
+	@echo "Build & Run:"
+	@echo "  make docker-up        - Build and start PostgreSQL + API containers"
+	@echo "  make docker-down      - Stop and remove containers"
+	@echo "  make docker-build     - Rebuild API Docker image"
+	@echo "  make docker-clean     - Remove all containers and volumes"
+	@echo ""
+	@echo "Monitoring:"
+	@echo "  make docker-logs      - Show container logs (follow)"
+	@echo "  make docker-logs-api  - Show only API logs"
+	@echo "  make docker-logs-db   - Show only PostgreSQL logs"
+	@echo ""
+	@echo "Database:"
+	@echo "  make db-shell         - Connect to PostgreSQL shell"
+	@echo "  make db-reset         - Reset database (delete volume)"
+	@echo ""
+	@echo "Testing:"
+	@echo "  make docker-test      - Run test suite against API"
+	@echo ""
+
+docker-up:
+	@echo "🚀 Building and starting containers..."
+	docker-compose up -d
+	@echo "✅ PostgreSQL: localhost:5432 (user: playlist_user)"
+	@echo "✅ API: http://localhost:8081"
+	@echo "✅ H2 Console: http://localhost:8081/h2-console (if using H2)"
+	@echo ""
+	@echo "Waiting for services to be healthy..."
+	@sleep 5
+	docker-compose ps
+
+docker-down:
+	@echo "🛑 Stopping containers..."
+	docker-compose down
+	@echo "✅ Containers stopped"
+
+docker-build:
+	@echo "🔨 Building API Docker image..."
+	docker-compose build --no-cache playlist-api
+	@echo "✅ Image built"
+
+docker-clean:
+	@echo "🧹 Cleaning up containers and volumes..."
+	docker-compose down -v
+	@echo "✅ All cleaned"
+
+docker-logs:
+	@echo "📋 Following container logs..."
+	docker-compose logs -f
+
+docker-logs-api:
+	@echo "📋 Following API logs..."
+	docker-compose logs -f playlist-api
+
+docker-logs-db:
+	@echo "📋 Following PostgreSQL logs..."
+	docker-compose logs -f postgres
+
+db-shell:
+	@echo "🔌 Connecting to PostgreSQL shell..."
+	docker exec -it playlist-postgres psql -U playlist_user -d playlist_db
+
+db-reset:
+	@echo "⚠️  Resetting database (deleting volume)..."
+	docker-compose down -v
+	docker volume rm playlist-api_postgres_data 2>/dev/null || true
+	@echo "✅ Database reset. Run 'make docker-up' to recreate"
+
+docker-test:
+	@echo "🧪 Running API test suite..."
+	bash test-api-curl.sh
+
+.DEFAULT_GOAL := help
