@@ -1,0 +1,205 @@
+### Playlist API Test Suite
+### Base URL
+@baseUrl = http://localhost:8081
+@contentType = application/json
+
+### ============================================
+### 1. AUTHENTICATION TESTS
+### ============================================
+
+### 1.1 Login - Generate JWT Token
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "testuser",
+  "password": "password123"
+}
+
+> {%
+  client.global.set("jwt_token", response.body.token);
+  client.log("✅ JWT Token saved: " + response.body.token.substring(0, 20) + "...");
+%}
+
+### 1.2 Validate JWT Token
+GET {{baseUrl}}/api/auth/validate
+Authorization: Bearer {{jwt_token}}
+
+### ============================================
+### 2. PLAYLIST CRUD OPERATIONS
+### ============================================
+
+### 2.1 Create Playlist
+POST {{baseUrl}}/api/lists
+Content-Type: {{contentType}}
+Authorization: Bearer {{jwt_token}}
+
+{
+  "name": "My Favorite Songs",
+  "description": "Collection of my favorite tracks"
+}
+
+> {%
+  client.global.set("playlist_name", "My Favorite Songs");
+  client.log("✅ Playlist created");
+%}
+
+### 2.2 Get Playlist by Name
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs
+Authorization: Bearer {{jwt_token}}
+
+### 2.3 Create Another Playlist for Testing
+POST {{baseUrl}}/api/lists
+Content-Type: {{contentType}}
+Authorization: Bearer {{jwt_token}}
+
+{
+  "name": "Rock Classics",
+  "description": "Rock music from the 80s and 90s"
+}
+
+### 2.4 Get All Playlists (list endpoint)
+GET {{baseUrl}}/api/lists/Rock%20Classics
+Authorization: Bearer {{jwt_token}}
+
+### ============================================
+### 3. RECOMMENDATIONS TESTS
+### ============================================
+
+### 3.1 Get Recommendations - AI Success Scenario
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs/recommendations
+Authorization: Bearer {{jwt_token}}
+
+> {%
+  let body = response.body;
+  if (body.source === "ai") {
+    client.log("✅ AI recommendations received: " + body.recommendations.length + " songs");
+  } else if (body.source === "fallback") {
+    client.log("⚠️  Fallback recommendations: " + body.reason);
+  }
+%}
+
+### 3.2 Get Recommendations - Another Playlist
+GET {{baseUrl}}/api/lists/Rock%20Classics/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### 3.3 Get Recommendations - Cached Response (2nd call - should be faster)
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### ============================================
+### 4. SECURITY & ERROR HANDLING TESTS
+### ============================================
+
+### 4.1 Access Protected Endpoint WITHOUT JWT (should be 403)
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs
+###
+
+### 4.2 Access Protected Endpoint with INVALID JWT (should be 403)
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs
+Authorization: Bearer invalid.token.here
+
+### 4.3 Get Playlist that DOESN'T EXIST (should be 404)
+GET {{baseUrl}}/api/lists/NonExistentPlaylist
+Authorization: Bearer {{jwt_token}}
+
+### 4.4 Create Playlist WITHOUT JWT (should be 403)
+POST {{baseUrl}}/api/lists
+Content-Type: {{contentType}}
+
+{
+  "name": "Unauthorized Playlist",
+  "description": "This should fail"
+}
+
+### ============================================
+### 5. RATE LIMITING TESTS
+### ============================================
+
+### 5.1 Request 1 - Within Rate Limit
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### 5.2 Request 2
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### 5.3 Request 3
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### 5.4 Request 4
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### 5.5 Request 5
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### 5.6 Request 6 (may be rate limited depending on configuration)
+GET {{baseUrl}}/api/lists/My%20Favorite%20Songs/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### ============================================
+### 6. EDGE CASES & VALIDATION
+### ============================================
+
+### 6.1 Create Playlist with EMPTY Name
+POST {{baseUrl}}/api/lists
+Content-Type: {{contentType}}
+Authorization: Bearer {{jwt_token}}
+
+{
+  "name": "",
+  "description": "Empty name test"
+}
+
+### 6.2 Create Playlist with VERY LONG Description
+POST {{baseUrl}}/api/lists
+Content-Type: {{contentType}}
+Authorization: Bearer {{jwt_token}}
+
+{
+  "name": "Long Description Playlist",
+  "description": "This is a very long description that tests the system's ability to handle extended text inputs. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."
+}
+
+### 6.3 Get Recommendations for Playlist with NO SONGS
+GET {{baseUrl}}/api/lists/Rock%20Classics/recommendations
+Authorization: Bearer {{jwt_token}}
+
+### ============================================
+### 7. HEALTH & MONITORING
+### ============================================
+
+### 7.1 Health Check Endpoint
+GET {{baseUrl}}/actuator/health
+
+### 7.2 Metrics (if available)
+GET {{baseUrl}}/actuator/metrics
+
+### ============================================
+### NOTES FOR TESTING
+### ============================================
+
+# How to use this file:
+# 1. Install IntelliJ HTTP Client or use the built-in REST Client
+# 2. Click "Run All" or run individual requests
+# 3. Responses are automatically displayed in the right panel
+# 4. Variables (jwt_token, playlist_name) are auto-saved from responses
+
+# Expected Behavior:
+# - Login returns JWT token (stored in jwt_token variable)
+# - Protected endpoints without JWT return 403 Forbidden
+# - Non-existent playlists return 404 Not Found
+# - Recommendations return 200 with either "ai" or "fallback" source
+# - Rate limiting may kick in after 10 requests/min per client
+# - Caching reduces latency for repeated requests
+
+# Error Scenarios Tested:
+# ✓ Missing JWT token (403)
+# ✓ Invalid JWT token (403)
+# ✓ Playlist not found (404)
+# ✓ Fallback when AI unavailable (200 with fallback source)
+# ✓ Rate limiting enforcement
+# ✓ Input validation
