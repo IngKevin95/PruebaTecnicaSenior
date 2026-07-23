@@ -1,0 +1,56 @@
+version: '3.9'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: playlist-postgres
+    environment:
+      POSTGRES_DB: playlist_db
+      POSTGRES_USER: playlist_user
+      POSTGRES_PASSWORD: playlist_secure_password_2024
+    ports:
+      - "5445:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U playlist_user -d playlist_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - playlist-network
+
+  # Playlist API
+  playlist-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: playlist-api
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/playlist_db
+      SPRING_DATASOURCE_USERNAME: playlist_user
+      SPRING_DATASOURCE_PASSWORD: playlist_secure_password_2024
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      AI_API_KEY: ${AI_API_KEY}
+      AI_MODEL: ${AI_MODEL}
+      AI_TIMEOUT: ${AI_TIMEOUT}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - playlist-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  playlist-network:
+    driver: bridge
