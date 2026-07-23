@@ -1,0 +1,528 @@
+{
+  "info": {
+    "_postman_id": "playlist-api-tests",
+    "name": "Playlist API Test Suite",
+    "description": "Comprehensive tests for Playlist API with AI recommendations and fallback handling",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. AUTHENTICATION",
+      "item": [
+        {
+          "name": "1.1 Login - Generate JWT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has token', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('token');",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set('jwt_token', jsonData.token);",
+                  "pm.environment.set('username', jsonData.username);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"testuser\",\"password\":\"password123\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "1.2 Validate JWT Token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/validate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "validate"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. PLAYLIST OPERATIONS",
+      "item": [
+        {
+          "name": "2.1 Create Playlist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 or 201', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"My Favorite Songs\",\"description\":\"Collection of my favorite tracks\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/lists",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists"]
+            }
+          }
+        },
+        {
+          "name": "2.2 Get Playlist by Name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response contains playlist name', function () {",
+                  "    pm.expect(pm.response.text()).to.include('My Favorite Songs');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs"]
+            }
+          }
+        },
+        {
+          "name": "2.3 Create Second Playlist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Rock Classics\",\"description\":\"Rock music from the 80s and 90s\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/lists",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. RECOMMENDATIONS",
+      "item": [
+        {
+          "name": "3.1 Get Recommendations - AI/Fallback",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.test('Response has source (ai or fallback)', function () {",
+                  "    pm.expect(['ai', 'fallback']).to.include(jsonData.source);",
+                  "});",
+                  "",
+                  "pm.test('Response has recommendations array', function () {",
+                  "    pm.expect(jsonData.recommendations).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs", "recommendations"]
+            }
+          }
+        },
+        {
+          "name": "3.2 Get Recommendations - Cached (2nd call)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs", "recommendations"]
+            }
+          }
+        },
+        {
+          "name": "3.3 Get Recommendations - Another Playlist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/Rock%20Classics/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "Rock Classics", "recommendations"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. SECURITY & ERROR HANDLING",
+      "item": [
+        {
+          "name": "4.1 No JWT - Should get 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs"]
+            }
+          }
+        },
+        {
+          "name": "4.2 Invalid JWT - Should get 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid.token.here"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs"]
+            }
+          }
+        },
+        {
+          "name": "4.3 Non-Existent Playlist - Should get 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/NonExistentPlaylist",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "NonExistentPlaylist"]
+            }
+          }
+        },
+        {
+          "name": "4.4 Create Playlist Without JWT - Should get 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Unauthorized Playlist\",\"description\":\"Should fail\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/lists",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. RATE LIMITING",
+      "item": [
+        {
+          "name": "5.1 Request 1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs", "recommendations"]
+            }
+          }
+        },
+        {
+          "name": "5.2 Request 2",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs", "recommendations"]
+            }
+          }
+        },
+        {
+          "name": "5.3 Request 3",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs", "recommendations"]
+            }
+          }
+        },
+        {
+          "name": "5.4 Request 4",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs", "recommendations"]
+            }
+          }
+        },
+        {
+          "name": "5.5 Request 5",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs", "recommendations"]
+            }
+          }
+        },
+        {
+          "name": "5.6 Request 6 (may be rate limited)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/lists/My%20Favorite%20Songs/recommendations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "lists", "My Favorite Songs", "recommendations"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. HEALTH & MONITORING",
+      "item": [
+        {
+          "name": "6.1 Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('API is UP', function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.equal('UP');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/actuator/health",
+              "host": ["{{base_url}}"],
+              "path": ["actuator", "health"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "jwt_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
