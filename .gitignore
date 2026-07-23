@@ -1,0 +1,46 @@
+# Build
+target/
+*.class
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+*.swp
+*.swo
+*~
+
+# Dependencies
+.m2/
+node_modules/
+
+# Environment & Secrets (NUNCA subir esto)
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+secrets.json
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Application
+.classpath
+.project
+.settings/
+bin/
